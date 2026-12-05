@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: ${LEDGERFLOW_DB_URL:jdbc:postgresql://localhost:5432/ledgerflow}
+    username: ${LEDGERFLOW_DB_USER:ledgerflow}
+    password: ${LEDGERFLOW_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 20
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+      fail-on-unknown-properties: true
+ledgerflow:
+  admin-password: ${LEDGERFLOW_ADMIN_PASSWORD:}
+  token-ttl: 30m
+  authorization-ttl: 15m
+  expiry-sweep: 10s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+server:
+  address: ${LEDGERFLOW_BIND:127.0.0.1}

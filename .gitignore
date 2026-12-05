@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+# build
+backend/target/
+frontend/dist/
+node_modules/
+# data and dumps
+pgdata/
+*.dump
+*.sql.gz
+backups/
+# IDE, temp, logs, test output
+.idea/
+.vscode/
+*.iml
+*.log
+*.tmp
+test-results/
+playwright-report/
+reports/
