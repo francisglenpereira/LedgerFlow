@@ -28,8 +28,10 @@ class SecurityConfig {
                 .csrf(c -> c.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/api/auth/login", "/actuator/health", "/error").permitAll()
-                        .anyRequest().authenticated())
+                        .requestMatchers("/api/auth/login", "/api/webhooks/processor", "/actuator/health", "/actuator/prometheus",
+                                "/error").permitAll()
+                        .requestMatchers("/api/**", "/actuator/**").authenticated()
+                        .anyRequest().permitAll()) // the static UI; it holds no data
                 .oauth2ResourceServer(o -> o.opaqueToken(t -> {}))
                 .build();
     }

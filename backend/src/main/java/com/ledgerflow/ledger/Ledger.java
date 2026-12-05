@@ -1,6 +1,6 @@
 package com.ledgerflow.ledger;
 
-import java.util.Arrays;
+import com.ledgerflow.common.Correlation;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -32,9 +32,8 @@ public class Ledger {
     }
 
     /** Row-locks accounts in a deterministic (id) order to prevent deadlocks and double spending. */
-    public void lock(UUID... accounts) {
-        Arrays.stream(accounts).sorted().forEach(id ->
-                jdbc.sql("SELECT id FROM ledger_account WHERE id = ? FOR UPDATE").param(id).query(UUID.class).single());
+    public void lock(UUID first, UUID second) {
+        jdbc.sql("SELECT lock_accounts(ARRAY[?::uuid, ?::uuid])").params(first, second).query((rs, n) -> 0).single();
     }
 
     public long balance(UUID account) {
@@ -42,27 +41,12 @@ public class Ledger {
     }
 
     /**
-     * Posts a balanced two-line journal and its outbox event. (type, businessRef) is unique,
-     * so one business operation can never move money twice.
+     * Posts a balanced two-line journal and its outbox event through the database function, which is the only
+     * write path the runtime role has. (type, businessRef) is unique, so an operation cannot move money twice.
      */
     public UUID post(String type, UUID businessRef, UUID debit, UUID credit, long amount, String eventType) {
-        lock(debit, credit);
-        UUID journal = UUID.randomUUID();
-        jdbc.sql("INSERT INTO journal (id, type, business_ref) VALUES (?, ?, ?)")
-                .params(journal, type, businessRef).update();
-        entry(journal, debit, "D", amount);
-        entry(journal, credit, "C", amount);
-        jdbc.sql("""
-                INSERT INTO outbox_event (id, journal_id, aggregate_id, type, correlation_id, payload)
-                VALUES (?, ?, ?, ?, ?, jsonb_build_object('journalId', ?::text, 'amountMinor', ?::text, 'currency', 'INR'))""")
-                .params(UUID.randomUUID(), journal, businessRef, eventType, businessRef, journal.toString(),
-                        Long.toString(amount))
-                .update();
-        return journal;
-    }
-
-    private void entry(UUID journal, UUID account, String direction, long amount) {
-        jdbc.sql("INSERT INTO journal_entry (journal_id, account_id, direction, amount) VALUES (?, ?, ?, ?)")
-                .params(journal, account, direction, amount).update();
+        return jdbc.sql("SELECT post_journal(?, ?, ?, ?, ?, ?, ?)")
+                .params(type, businessRef, debit, credit, amount, eventType, Correlation.currentOr(businessRef))
+                .query(UUID.class).single();
     }
 }

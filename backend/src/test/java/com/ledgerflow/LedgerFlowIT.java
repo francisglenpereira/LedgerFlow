@@ -16,28 +16,24 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
-@Testcontainers
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "ledgerflow.admin-password=test-only-admin-pass",
-        "ledgerflow.expiry-sweep=1h"
-})
+@org.springframework.test.annotation.DirtiesContext
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "ledgerflow.events.enabled=false")
 class LedgerFlowIT {
     private static final String PASSWORD = "test-only-user-pass";
 
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer<?> db = new PostgreSQLContainer<>("postgres:16-alpine");
+    @DynamicPropertySource
+    static void props(DynamicPropertyRegistry r) {
+        Infra.register(r);
+    }
 
     @Autowired TestRestTemplate http;
     @Autowired JdbcTemplate jdbc;
@@ -124,7 +120,7 @@ class LedgerFlowIT {
 
         String expiring = payment(200);
         ok(post("/api/payments/" + expiring + "/authorize", alice.token, key(), null));
-        jdbc.update("UPDATE payment SET expires_at = now() - interval '1 second' WHERE id = ?::uuid", expiring);
+        Infra.owner().update("UPDATE payment SET expires_at = now() - interval '1 second' WHERE id = ?::uuid", expiring);
         payments.expireDue();
         payments.expireDue();
         assertWallet(alice, 1000, 0);
@@ -146,14 +142,16 @@ class LedgerFlowIT {
         assertThat(get("/api/payments", shop.token).getBody()).hasSize(1);
     }
 
+    /** Triggers still protect the journal even from the schema owner. */
     @Test
     void databaseRejectsTamperingAndUnbalancedJournals() {
-        assertThatThrownBy(() -> jdbc.update("UPDATE journal_entry SET amount = amount + 1"))
+        JdbcTemplate owner = Infra.owner();
+        assertThatThrownBy(() -> owner.update("UPDATE journal_entry SET amount = amount + 1"))
                 .hasStackTraceContaining("append-only");
-        assertThatThrownBy(() -> jdbc.update("DELETE FROM journal")).hasStackTraceContaining("append-only");
-        assertThatThrownBy(() -> jdbc.update("UPDATE ledger_account SET balance = balance + 1"))
+        assertThatThrownBy(() -> owner.update("DELETE FROM journal")).hasStackTraceContaining("append-only");
+        assertThatThrownBy(() -> owner.update("UPDATE ledger_account SET balance = balance + 1"))
                 .hasStackTraceContaining("only through journal entries");
-        assertThatThrownBy(() -> jdbc.execute(
+        assertThatThrownBy(() -> owner.execute(
                 "INSERT INTO journal (id, type, business_ref) VALUES (gen_random_uuid(), 'FUND', gen_random_uuid())"))
                 .hasStackTraceContaining("unbalanced journal");
     }
@@ -175,7 +173,7 @@ class LedgerFlowIT {
 
     private void corrupt(String sql) {
         // One connection: the setting is session-local and reset before the connection returns to the pool.
-        jdbc.execute((java.sql.Connection c) -> {
+        Infra.owner().execute((java.sql.Connection c) -> {
             try (var s = c.createStatement()) {
                 s.execute("SET session_replication_role = replica");
                 s.execute(sql);

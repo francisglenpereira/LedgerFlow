@@ -3,6 +3,7 @@ package com.ledgerflow.payment;
 import static com.ledgerflow.common.Money.str;
 
 import com.ledgerflow.common.ApiException;
+import com.ledgerflow.common.Correlation;
 import com.ledgerflow.identity.Caller;
 import com.ledgerflow.ledger.Ledger;
 import java.sql.ResultSet;
@@ -163,7 +164,7 @@ public class PaymentService {
         jdbc.sql("""
                 INSERT INTO outbox_event (id, aggregate_id, type, correlation_id, payload)
                 VALUES (?, ?, ?, ?, '{}'::jsonb)""")
-                .params(UUID.randomUUID(), payment, type, payment).update();
+                .params(UUID.randomUUID(), payment, type, Correlation.currentOr(payment)).update();
     }
 
     private Row find(UUID id, boolean lock) {

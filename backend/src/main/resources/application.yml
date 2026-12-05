@@ -1,23 +1,81 @@
+server:
+  address: ${LEDGERFLOW_BIND:127.0.0.1}
+  port: ${SERVER_PORT:8090}
 spring:
+  application:
+    name: ledgerflow
   datasource:
-    url: ${LEDGERFLOW_DB_URL:jdbc:postgresql://localhost:5432/ledgerflow}
-    username: ${LEDGERFLOW_DB_USER:ledgerflow}
-    password: ${LEDGERFLOW_DB_PASSWORD:}
+    url: ${LEDGERFLOW_DB_URL:jdbc:postgresql://localhost:5433/ledgerflow}
+    username: ledgerflow_app
+    password: ${LEDGERFLOW_APP_DB_PASSWORD:}
     hikari:
       maximum-pool-size: 20
+  flyway:
+    enabled: false   # migrations run separately with the owner role (--migrate)
   jackson:
     deserialization:
       accept-float-as-int: false
       fail-on-unknown-properties: true
+  kafka:
+    bootstrap-servers: ${LEDGERFLOW_KAFKA:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
+    consumer:
+      group-id: ${ledgerflow.events.topic}.settlement
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+  web:
+    resources:
+      static-locations: ${LEDGERFLOW_UI:file:../frontend/dist/}
+  task:
+    scheduling:
+      pool:
+        size: 4
 ledgerflow:
   admin-password: ${LEDGERFLOW_ADMIN_PASSWORD:}
   token-ttl: 30m
   authorization-ttl: 15m
   expiry-sweep: 10s
+  events:
+    enabled: ${LEDGERFLOW_EVENTS:true}
+    topic: ${LEDGERFLOW_TOPIC:ledgerflow.events}
+    poll: 500ms
+    max-attempts: 20
+    max-backoff: 60s
+  processor:
+    poll: 500ms
+    delay: 1s
+    max-attempts: 6
+    backoff: 1s
+  webhook:
+    secret: ${LEDGERFLOW_WEBHOOK_SECRET:}
+    tolerance: 5m
+  reconciliation:
+    grace: 30s
+  lab:
+    enabled: ${LEDGERFLOW_LAB:false}
+    owner-user: ${LEDGERFLOW_LAB_OWNER_USER:}
+    owner-password: ${LEDGERFLOW_LAB_OWNER_PASSWORD:}
+    git-commit: ${LEDGERFLOW_GIT_COMMIT:unknown}
 management:
   endpoints:
     web:
       exposure:
-        include: health
-server:
-  address: ${LEDGERFLOW_BIND:127.0.0.1}
+        include: health,prometheus
+  tracing:
+    enabled: ${LEDGERFLOW_TRACING:false}
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${LEDGERFLOW_OTLP:http://localhost:4318/v1/traces}
+logging:
+  pattern:
+    level: "%5p [%X{correlationId:-}]"

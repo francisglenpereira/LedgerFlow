@@ -1,5 +1,6 @@
 package com.ledgerflow.verify;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,19 +77,35 @@ public class IntegrityVerifier {
     }
 
     private final JdbcClient jdbc;
+    private final MeterRegistry metrics;
 
-    IntegrityVerifier(JdbcClient jdbc) {
+    IntegrityVerifier(JdbcClient jdbc, MeterRegistry metrics) {
         this.jdbc = jdbc;
+        this.metrics = metrics;
     }
 
     /** One REPEATABLE READ snapshot, so concurrent traffic cannot produce false mismatches. */
     @GetMapping("/api/verification")
     @PreAuthorize("hasAnyRole('ADMIN','OPERATIONS','AUDITOR')")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Report report() {
+        return verify();
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Report verify() {
+        Report report = run(jdbc);
+        if (!report.status().equals("PASS")) {
+            metrics.counter("ledgerflow.verification.failures").increment();
+        }
+        return report;
+    }
+
+    /** Runs the checks on any connection (LedgerProof uses this inside a rolled-back transaction). */
+    public static Report run(JdbcClient on) {
         List<Check> results = new ArrayList<>();
         CHECKS.forEach((name, sql) -> {
-            List<String> bad = jdbc.sql(sql).query(String.class).list();
+            List<String> bad = on.sql(sql).query(String.class).list();
             results.add(new Check(name, bad.size(), bad.stream().limit(10).toList()));
         });
         boolean pass = results.stream().allMatch(c -> c.violations() == 0);
