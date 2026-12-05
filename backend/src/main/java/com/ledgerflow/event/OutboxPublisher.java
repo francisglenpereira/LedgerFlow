@@ -53,15 +53,20 @@ public class OutboxPublisher {
 
     @Scheduled(fixedDelayString = "${ledgerflow.events.poll}")
     public void publishDue() {
-        if (faults.publisherPaused()) {
-            return;
+        // Keep draining while batches come back full, so throughput is not capped by the poll interval.
+        while (!faults.publisherPaused() && publishBatch()) {
+            // next batch
         }
+    }
+
+    /** @return true when a full batch was published and more may be waiting */
+    private boolean publishBatch() {
         var batch = jdbc.sql("""
                 UPDATE outbox_event SET claimed_until = now() + interval '30 seconds', attempts = attempts + 1
                 WHERE id IN (SELECT id FROM outbox_event
                              WHERE published_at IS NULL AND dead_at IS NULL AND next_attempt_at <= now()
                                AND (claimed_until IS NULL OR claimed_until < now())
-                             ORDER BY next_attempt_at, occurred_at LIMIT 20 FOR UPDATE SKIP LOCKED)
+                             ORDER BY next_attempt_at, occurred_at LIMIT 100 FOR UPDATE SKIP LOCKED)
                 RETURNING *""")
                 .query((rs, n) -> new Claimed(rs.getObject("id", UUID.class), rs.getObject("aggregate_id", UUID.class),
                         rs.getString("type"), rs.getInt("schema_version"), rs.getObject("correlation_id", UUID.class),
@@ -78,7 +83,7 @@ public class OutboxPublisher {
                     ordered.subList(i, ordered.size()).forEach(c -> jdbc
                             .sql("UPDATE outbox_event SET claimed_until = now() + interval '1 second' WHERE id = ?")
                             .param(c.id).update());
-                    return;
+                    return false;
                 }
                 jdbc.sql("""
                         UPDATE outbox_event SET published_at = clock_timestamp(), claimed_until = NULL,
@@ -86,14 +91,15 @@ public class OutboxPublisher {
                 metrics.counter("ledgerflow.outbox.published").increment();
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
-                return;
+                return false;
             } catch (Exception ex) {
                 failed(e, ex);
                 // The broker is likely down: hand back the unsent rows without charging them an attempt.
                 ordered.subList(i + 1, ordered.size()).forEach(this::release);
-                return;
+                return false;
             }
         }
+        return batch.size() == 100;
     }
 
     private void release(Claimed e) {

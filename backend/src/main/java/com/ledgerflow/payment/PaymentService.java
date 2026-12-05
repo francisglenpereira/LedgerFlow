@@ -6,6 +6,7 @@ import com.ledgerflow.common.ApiException;
 import com.ledgerflow.common.Correlation;
 import com.ledgerflow.identity.Caller;
 import com.ledgerflow.ledger.Ledger;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -18,6 +19,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Every mutation locks the payment row first, then ledger accounts in id order. */
 @Service
@@ -40,8 +43,11 @@ public class PaymentService {
     private final JdbcClient jdbc;
     private final Ledger ledger;
     private final Duration ttl;
+    private final MeterRegistry metrics;
 
-    PaymentService(JdbcClient jdbc, Ledger ledger, @Value("${ledgerflow.authorization-ttl}") Duration ttl) {
+    PaymentService(JdbcClient jdbc, Ledger ledger, MeterRegistry metrics,
+            @Value("${ledgerflow.authorization-ttl}") Duration ttl) {
+        this.metrics = metrics;
         this.jdbc = jdbc;
         this.ledger = ledger;
         this.ttl = ttl;
@@ -180,6 +186,13 @@ public class PaymentService {
 
     private void setStatus(UUID id, String status, String failure) {
         jdbc.sql("UPDATE payment SET status = ?, failure_reason = ? WHERE id = ?").params(status, failure, id).update();
+        // Count only outcomes that actually commit.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                metrics.counter("ledgerflow.payments", "status", status).increment();
+            }
+        });
     }
 
     /** Non-owners get 404 so payment ids cannot be probed. */

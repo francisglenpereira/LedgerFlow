@@ -47,7 +47,7 @@ class ProcessorWorkers {
         var due = jdbc.sql("""
                 SELECT payment_id, amount, attempts FROM settlement
                 WHERE NOT submitted AND status = 'PENDING' AND next_attempt_at <= now()
-                ORDER BY created_at LIMIT 20 FOR UPDATE SKIP LOCKED""")
+                ORDER BY created_at LIMIT 200 FOR UPDATE SKIP LOCKED""")
                 .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getInt(3)}).list();
         for (Object[] s : due) {
             UUID payment = (UUID) s[0];
@@ -69,7 +69,7 @@ class ProcessorWorkers {
     public void deliverCallbacks() {
         var due = jdbc.sql("""
                 SELECT id, event_id, payment_id, status, amount, attempts FROM processor_callback
-                WHERE delivered_at IS NULL AND NOT dead AND deliver_at <= now() ORDER BY deliver_at, id LIMIT 20""")
+                WHERE delivered_at IS NULL AND NOT dead AND deliver_at <= now() ORDER BY deliver_at, id LIMIT 200""")
                 .query((rs, n) -> new Object[] {rs.getLong(1), rs.getObject(2, UUID.class),
                         rs.getObject(3, UUID.class), rs.getString(4), rs.getLong(5), rs.getInt(6)})
                 .list();

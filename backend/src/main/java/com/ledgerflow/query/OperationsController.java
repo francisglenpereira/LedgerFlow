@@ -2,6 +2,8 @@ package com.ledgerflow.query;
 
 import com.ledgerflow.common.ApiException;
 import com.ledgerflow.identity.Caller;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,7 +21,10 @@ class OperationsController {
     private final JdbcClient jdbc;
     private final Timeline timeline;
 
-    OperationsController(JdbcClient jdbc, Timeline timeline) {
+    OperationsController(JdbcClient jdbc, Timeline timeline, MeterRegistry metrics) {
+        Gauge.builder("ledgerflow.outbox.backlog", () -> jdbc
+                .sql("SELECT count(*) FROM outbox_event WHERE published_at IS NULL AND dead_at IS NULL")
+                .query(Long.class).single()).register(metrics);
         this.jdbc = jdbc;
         this.timeline = timeline;
     }
