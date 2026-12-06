@@ -119,6 +119,7 @@ export function Payments({ me }: { me: Me }) {
   const action = useAction()
   const list = useLoad<any[]>(() => api('/payments?limit=100'), [], 3000)
   const [timeline, setTimeline] = useState<{ id: string; rows: any[] }>()
+  const [refunding, setRefunding] = useState<any>()
   const isStaff = !['CUSTOMER', 'MERCHANT'].includes(me.role)
   const act = (fn: () => Promise<unknown>, done: string) => action.run(async () => { await fn(); list.reload() }, done)
 
@@ -131,11 +132,8 @@ export function Payments({ me }: { me: Me }) {
         {me.role === 'CUSTOMER' && p.status === 'CREATED' && button('Authorize', () => mutate(`/payments/${p.id}/authorize`))}
         {me.role === 'MERCHANT' && p.status === 'AUTHORIZED' && button('Capture', () => mutate(`/payments/${p.id}/capture`))}
         {!isStaff && open && button('Cancel', () => mutate(`/payments/${p.id}/cancel`))}
-        {me.role === 'MERCHANT' && ['CAPTURED', 'PARTIALLY_REFUNDED'].includes(p.status) && button('Refund', async () => {
-          const input = prompt('Refund amount in ₹')
-          if (input === null) throw new Error('Refund cancelled')
-          await mutate(`/payments/${p.id}/refunds`, { amountMinor: paise(input), reason: 'Requested in sandbox UI' })
-        })}
+        {me.role === 'MERCHANT' && ['CAPTURED', 'PARTIALLY_REFUNDED'].includes(p.status) &&
+          <button className="ghost" onClick={() => setRefunding(p)}>Refund</button>}
         {isStaff && <button className="ghost" onClick={() => api(`/timeline/${p.id}`).then(rows => setTimeline({ id: p.id, rows }))}>Timeline</button>}
       </>
     )
@@ -152,6 +150,22 @@ export function Payments({ me }: { me: Me }) {
         </Card>
       )}
       {action.note}<Err text={list.error} />
+      {refunding && (
+        <Card title={`Refund payment ${refunding.id.slice(0, 8)} (captured ${formatPaise(refunding.amountMinor)}, already refunded ${formatPaise(refunding.refundedMinor)})`}>
+          <form onSubmit={e => {
+            const v = values(e)
+            act(async () => {
+              await mutate(`/payments/${refunding.id}/refunds`, { amountMinor: paise(v.amount), reason: v.reason })
+              setRefunding(undefined)
+            }, 'Refund done')
+          }}>
+            <Amount />
+            <label>Reason<input name="reason" maxLength={200} required /></label>
+            <button disabled={action.busy}>Confirm refund</button>
+            <button type="button" className="ghost" onClick={() => setRefunding(undefined)}>Close</button>
+          </form>
+        </Card>
+      )}
       <Card title="Payments">
         <Table rows={list.data} columns={['id', 'amountMinor', 'refundedMinor', 'status', 'failureReason']} actions={buttons} />
       </Card>

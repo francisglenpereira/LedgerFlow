@@ -7,6 +7,7 @@
 param(
     [ValidateSet('core', 'full', 'lab')][string]$Mode = 'full',
     [switch]$Observability,
+    [switch]$JsonLogs,
     [switch]$SkipBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -43,6 +44,9 @@ $env:LEDGERFLOW_LAB_OWNER_USER = if ($Mode -eq 'lab') { 'ledgerflow' } else { ''
 $env:LEDGERFLOW_LAB_OWNER_PASSWORD = if ($Mode -eq 'lab') { $env:LEDGERFLOW_DB_PASSWORD } else { '' }
 $env:LEDGERFLOW_TRACING = "$([bool]$Observability)".ToLower()
 $env:LEDGERFLOW_GIT_COMMIT = (git rev-parse --short HEAD)
+# Structured (ECS JSON) console logs, including correlationId.
+if ($JsonLogs -or $Observability) { $env:LOGGING_STRUCTURED_FORMAT_CONSOLE = 'ecs' }
+else { Remove-Item env:LOGGING_STRUCTURED_FORMAT_CONSOLE -ErrorAction SilentlyContinue }
 
 $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } else { 'java' }
 Push-Location backend

@@ -30,7 +30,7 @@ Open http://127.0.0.1:8090 and sign in as `admin`.
 | add `-Observability` | + Prometheus :9090, Grafana :3000, Jaeger :16686 |
 | `.\stop.ps1` | Stops containers; keeps volumes and data |
 
-Add `-SkipBuild` to reuse the last build. Ctrl+C stops the application. Do not use `docker compose down -v`: it deletes
+Add `-JsonLogs` for structured JSON logs (implied by `-Observability`), `-SkipBuild` to reuse the last build. Ctrl+C stops the application. Do not use `docker compose down -v`: it deletes
 the development database.
 
 ## Demo

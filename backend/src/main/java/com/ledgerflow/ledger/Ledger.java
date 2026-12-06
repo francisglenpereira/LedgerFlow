@@ -2,6 +2,8 @@ package com.ledgerflow.ledger;
 
 import com.ledgerflow.common.Correlation;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -12,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 public class Ledger {
     public static final UUID SANDBOX_CASH = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
+    private static final Logger log = LoggerFactory.getLogger(Ledger.class);
 
     private final JdbcClient jdbc;
 
@@ -45,8 +49,10 @@ public class Ledger {
      * write path the runtime role has. (type, businessRef) is unique, so an operation cannot move money twice.
      */
     public UUID post(String type, UUID businessRef, UUID debit, UUID credit, long amount, String eventType) {
-        return jdbc.sql("SELECT post_journal(?, ?, ?, ?, ?, ?, ?)")
+        UUID journal = jdbc.sql("SELECT post_journal(?, ?, ?, ?, ?, ?, ?)")
                 .params(type, businessRef, debit, credit, amount, eventType, Correlation.currentOr(businessRef))
                 .query(UUID.class).single();
+        log.info("posting journal type={} journalId={} businessRef={}", type, journal, businessRef);
+        return journal;
     }
 }

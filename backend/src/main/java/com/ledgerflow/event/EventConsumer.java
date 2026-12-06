@@ -8,6 +8,9 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class EventConsumer {
     public static final String NAME = "settlement";
+    private static final Logger log = LoggerFactory.getLogger(EventConsumer.class);
 
     private final JdbcClient jdbc;
     private final ObjectMapper json;
@@ -50,10 +54,15 @@ public class EventConsumer {
             return false;
         }
         Instant occurred = Instant.parse(e.path("occurredAt").asText());
+        UUID correlation = UUID.fromString(e.path("correlationId").asText());
+        // Identifiers only: payloads are never logged.
+        try (var ignored = MDC.putCloseable("correlationId", correlation.toString())) {
+            log.info("consuming event type={} eventId={} aggregateId={}", type, id, aggregate);
+        }
         jdbc.sql("""
                 INSERT INTO event_log (event_id, aggregate_id, type, correlation_id, occurred_at)
                 VALUES (?, ?, ?, ?, ?)""")
-                .params(id, aggregate, type, UUID.fromString(e.path("correlationId").asText()), Timestamp.from(occurred))
+                .params(id, aggregate, type, correlation, Timestamp.from(occurred))
                 .update();
         if (type.equals("PaymentCaptured")) {
             // Amount comes from the authoritative payment row, never from the message.
