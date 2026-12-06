@@ -37,4 +37,5 @@ td.actions { display:flex; gap:6px; }
   nav { flex-direction:row; flex-wrap:wrap; border-right:0; border-bottom:1px solid var(--line); }
   main { padding:16px; }
 }
-@media print { nav, .sandbox, button { display:none; } .layout { display:block; } .scroll { max-height:none; overflow:visible; } }
+@media print { :root { --bg:#fff; --card:#fff; --ink:#000; --muted:#444; --line:#bbb; --ok:#065f3c; --bad:#8a1c12; }
+  .no-print, nav, .sandbox, button { display:none; } .layout { display:block; } .scroll { max-height:none; overflow:visible; } }

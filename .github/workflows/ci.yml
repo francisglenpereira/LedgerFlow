@@ -1,29 +1,71 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+# Third-party actions are pinned to a commit. No passwords live here: tests start their own disposable
+# PostgreSQL and Kafka containers, and the image smoke test generates throwaway values at run time.
 jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Scan full history for secrets
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --no-banner
+
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "21", cache: maven }
-      - run: ./mvnw -B verify
+      - name: Build, unit and integration tests (PostgreSQL and Kafka via Testcontainers)
+        run: ./mvnw -B verify
         working-directory: backend
+      - name: Static analysis
+        run: ./mvnw -B -DskipTests verify spotbugs:check
+        working-directory: backend
+      - name: Java dependency advisories (OSV)
+        run: |
+          ./mvnw -B -q dependency:list -DincludeScope=runtime -DoutputFile=target/dependencies.txt
+          python3 ../scripts/osv_check.py target/dependencies.txt
+        working-directory: backend
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run: { working-directory: frontend }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: "24", cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
-        working-directory: frontend
+      - run: npm run lint
       - run: npm test
-        working-directory: frontend
       - run: npm run build
-        working-directory: frontend
       - run: npm audit --audit-level=high
-        working-directory: frontend
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build the image and start the containerized stack with throwaway passwords
+        run: |
+          for name in DB APP_DB ADMIN; do
+            echo "LEDGERFLOW_${name}_PASSWORD=ci$(openssl rand -hex 16)" >> "$RUNNER_TEMP/ci.env"
+          done
+          docker compose --env-file "$RUNNER_TEMP/ci.env" --profile app up -d --build --wait kafka app
+          curl --fail --silent http://127.0.0.1:8090/actuator/health
+          curl --fail --silent --output /dev/null http://127.0.0.1:8090/

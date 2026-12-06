@@ -35,7 +35,9 @@ Packages (by feature): `identity`, `ledger`, `wallet`, `payment`, `event`, `proc
 
 All money moves through `post_journal(...)`: lock both accounts in id order, check the account pair and business record
 for the journal type, insert journal, two entries and the outbox event. Triggers keep the projection, require balance
-at commit and forbid edits. A deferred trigger rejects a payment whose state does not match its postings.
+at commit and forbid edits. A deferred trigger rejects a payment whose state does not match its postings; since migration V4 it also runs when an
+AUTH, CAPTURE or RELEASE journal is inserted, so postings cannot commit without the payment change. See
+[database-invariants.md](database-invariants.md).
 
 ## Events (at-least-once)
 
@@ -48,6 +50,12 @@ at commit and forbid edits. A deferred trigger rejects a payment whose state doe
 
 Messages are keyed by aggregate id. A retried event can still be overtaken, so consumers do not depend on order.
 There is no end-to-end exactly-once claim: business outcomes are effectively once because of unique constraints.
+
+## Deployment
+
+Host mode (`run.ps1`) runs the jar on the host against Dockerized PostgreSQL and Kafka. Container mode (`--profile app`)
+adds a `migrate` one-shot container (the only one holding the schema-owner password) and the `app` container. Kafka has
+two listeners, `localhost:9092` for the host and `kafka:29092` for containers. Everything is bound to 127.0.0.1.
 
 ## Settlement
 

@@ -1,0 +1,8 @@
+# Allow-list: only what the Dockerfile copies reaches the build context (never .env or .git).
+*
+!backend/pom.xml
+!backend/src
+!frontend
+frontend/node_modules
+frontend/dist
+**/.env*

@@ -61,7 +61,8 @@ class OperationsController {
                 SELECT (SELECT count(*) FROM journal) AS journals,
                   (SELECT count(*) FROM outbox_event WHERE published_at IS NULL AND dead_at IS NULL) AS "outboxBacklog",
                   (SELECT count(*) FROM dead_letter) AS "deadLetters",
-                  (SELECT count(*) FROM discrepancy WHERE status <> 'RESOLVED') AS "openDiscrepancies" """)
+                  (SELECT count(*) FROM discrepancy WHERE status <> 'RESOLVED') AS "openDiscrepancies"
+                """)
                 .query().singleRow();
         return Map.of("payments", payments, "balances", balances, "system", system);
     }

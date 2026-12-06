@@ -108,7 +108,7 @@
    },
    "targets": [
     {
-     "expr": "sum by (__name__) ({__name__=~\"ledgerflow_outbox_retries_total|ledgerflow_dead_letters_total\"})",
+     "expr": "sum by (__name__) ({__name__=~\"ledgerflow_outbox_retries_total|ledgerflow_dead_letters_total\"}) or vector(0)",
      "refId": "A"
     }
    ]

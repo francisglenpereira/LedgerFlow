@@ -7,6 +7,8 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], pollMs 
   const [error, setError] = useState('')
   const reload = useCallback(() => {
     load().then(d => { setData(d); setError('') }).catch(e => setError(e.message))
+    // The caller states when to reload through `deps`; `load` is a fresh closure on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
   useEffect(() => {
     reload()

@@ -1,42 +1,43 @@
 # Status and limitations (2026-12-06)
 
+Full evidence, numbers and caveats: [RELEASE_READINESS.md](RELEASE_READINESS.md).
+
 ## Verified
 
-- 60 backend tests: 8 core, 7 recovery (duplicate funding, outbox atomicity, expired lease, processor failures,
-  reconciliation detections), 15 platform (10 lab scenarios, webhooks, redelivery, real broker pause, dead letters,
-  read APIs), 30 runtime-role checks.
-- 3 frontend unit tests; type check and production build; `npm audit` clean at the time of the run.
-- `run.ps1` in core, full and lab modes; existing development data survived migration V1 → V3.
-- Browser check of login, every screen, a customer create/authorize, one lab run, and a 375 px layout.
-- Crash recovery, once, on a disposable database: app force-killed during a k6 run (10 VUs), then restarted. At the
-  kill: 545 captured, 261 events unpublished, 76 of 244 created settlements settled. About 90 s after the restart
-  snapshot: 0 unpublished, 1106/1106 consumed, 545/545 settled, no duplicate processor records, verifier PASS.
-- Merchant capture and partial refund, and a customer transfer, clicked through in the UI.
-- Structured (ECS) logs with `correlationId` on consumer lines: `-JsonLogs` or `-Observability`.
-- Prometheus target up; traces visible as a service in Jaeger; Grafana healthy.
+- 61 backend integration tests (8 core, 7 recovery, 15 platform, 31 runtime-role) and 3 frontend tests pass.
+- SpotBugs, `javac -Xlint:all`, ESLint and `tsc` are clean; `npm audit` and the Java OSV scan have no unaccepted advisories.
+- No secrets in tracked files or in the 5 commits of history (gitleaks and a regex scan).
+- All 10 LedgerProof scenarios pass from the UI; evidence JSON and Markdown download.
+- UI flows for every role against real backends (see release readiness for the list).
+- Containerized start (`--profile app`), host start (`run.ps1`), Grafana panels, Prometheus and Jaeger.
+- Real crash and restart under load recovered with no loss or duplication.
+- Load test re-run: about 94-98 lifecycles/s in two of three runs of the current code (one run had 11 failed requests).
 
 ## Not verified
 
-- GitHub Actions workflow (nothing has been pushed).
-- Grafana dashboard panels (not viewed), evidence download and print buttons (not clicked).
-- Ubuntu; the scripts are PowerShell.
+- GitHub Actions (nothing has been pushed).
+- The browser print dialog; the fixed Grafana retries/dead-letter panel; Linux and macOS.
+- The development database accepting migration V4 (verified only on disposable databases).
+- The cause of the 11 failed requests in one load run.
 
 ## Not built
 
 - Merchant-facing outbound webhooks (subscriptions, delivery history, replay).
 - Configurable scenario builder (customer counts, seeds, failure percentages); scenarios are fixed.
-- Redis (nothing here needs it yet), login rate limiting, OpenAPI/Swagger.
+- Redis, login rate limiting, OpenAPI/Swagger, TLS.
 - Tailwind/shadcn, charts, Playwright tests, property-based tests, Spring Modulith.
-- Application container image, Kubernetes, Trivy or Java dependency scanning.
-- A lint step in CI.
+- Kubernetes, container image scanning, Spring Boot 4 migration.
 - Withdrawals/payouts, partial capture, profile management, merchant search.
 - Kafka offset-lag dashboard (event processing delay is measured instead).
 
 ## Known weaknesses
 
 - Single application instance assumed (callback delivery is not claimed across instances).
-- Settlement is the throughput bottleneck (one batch transaction, sequential submissions).
+- At-least-once delivery with idempotent consumers; not exactly-once end to end.
+- Settlement is the throughput bottleneck (about 42/s; one batch transaction, sequential submissions).
 - The verifier scans whole tables; it will slow as data grows.
 - The single sandbox cash row serializes funding.
 - Kafka data lives in the container; removing the container loses unconsumed messages (replay from the outbox).
 - Lab mode gives the application the owner password of the disposable database.
+- Three Spring Framework 6.2.19 advisories are accepted (unused features, no fixed release on this line).
+- The runtime role can still fund or transfer sandbox money and forge outbox rows if the application is compromised.

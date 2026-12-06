@@ -24,7 +24,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 @Service
-public class LabService {
+public final class LabService {
     private final JdbcClient jdbc;
     private final Users users;
     private final ObjectMapper json;

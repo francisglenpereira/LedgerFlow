@@ -29,6 +29,7 @@ public class Webhooks {
     private final MeterRegistry metrics;
     private final byte[] secret;
     private final Duration tolerance;
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     Webhooks(JdbcClient jdbc, ObjectMapper json, MeterRegistry metrics,
             @Value("${ledgerflow.webhook.secret}") String configured,
@@ -40,7 +41,7 @@ public class Webhooks {
         if (configured.isBlank()) {
             // Single-process sandbox: processor and receiver share an ephemeral secret.
             this.secret = new byte[32];
-            new SecureRandom().nextBytes(this.secret);
+            RANDOM.nextBytes(this.secret);
         } else {
             this.secret = configured.getBytes(StandardCharsets.UTF_8);
         }

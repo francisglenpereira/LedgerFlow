@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -63,6 +64,48 @@ class RuntimeRoleIT {
                 SELECT post_journal('CAPTURE', gen_random_uuid(), '00000000-0000-0000-0000-000000000001',
                   '00000000-0000-0000-0000-000000000001', 100, 'x', gen_random_uuid())"""))
                 .hasMessageContaining("posting rejected");
+    }
+
+    /** A compromised application must not be able to move held money while the payment says otherwise. */
+    @Test
+    void paymentJournalCannotCommitWithoutTheMatchingPaymentState() throws SQLException {
+        var owner = Infra.owner();
+        UUID customer = UUID.randomUUID();
+        UUID merchant = UUID.randomUUID();
+        UUID available = UUID.randomUUID();
+        UUID held = UUID.randomUUID();
+        UUID payable = UUID.randomUUID();
+        UUID payment = UUID.randomUUID();
+        for (UUID user : new UUID[] {customer, merchant}) {
+            owner.update("INSERT INTO app_user (id, username, password_hash, role) VALUES (?, ?, 'x', ?)",
+                    user, "role-it-" + user, user.equals(customer) ? "CUSTOMER" : "MERCHANT");
+        }
+        String account = "INSERT INTO ledger_account (id, owner_id, kind, classification, normal_side) "
+                + "VALUES (?, ?, ?, 'LIABILITY', 'C')";
+        owner.update(account, available, customer, "CUSTOMER_AVAILABLE");
+        owner.update(account, held, customer, "CUSTOMER_HELD");
+        owner.update(account, payable, merchant, "MERCHANT_PAYABLE");
+        run(post("FUND", UUID.randomUUID(), UUID.fromString("00000000-0000-0000-0000-000000000001"), available));
+        owner.update("INSERT INTO payment (id, customer_id, merchant_id, amount, status, expires_at) "
+                + "VALUES (?, ?, ?, 100, 'CREATED', now() + interval '1 hour')", payment, customer, merchant);
+
+        String authorize = post("AUTH", payment, available, held);
+        assertThatThrownBy(() -> run(authorize)).hasMessageContaining("inconsistent with its postings");
+        run(authorize + "; UPDATE payment SET status = 'AUTHORIZED' WHERE id = '" + payment + "'");
+
+        for (String unrecorded : new String[] {
+                post("CAPTURE", payment, held, payable), post("RELEASE", payment, held, available)}) {
+            assertThatThrownBy(() -> run(unrecorded)).hasMessageContaining("inconsistent with its postings");
+        }
+        run(post("CAPTURE", payment, held, payable) + "; UPDATE payment SET status = 'CAPTURED' WHERE id = '"
+                + payment + "'");
+        assertThat(owner.queryForObject("SELECT balance FROM ledger_account WHERE id = ?", Long.class, payable))
+                .isEqualTo(100);
+    }
+
+    private static String post(String type, UUID ref, UUID debit, UUID credit) {
+        return "SELECT post_journal('%s', '%s', '%s', '%s', 100, 'x', gen_random_uuid())"
+                .formatted(type, ref, debit, credit);
     }
 
     @Test

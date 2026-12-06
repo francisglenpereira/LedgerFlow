@@ -83,7 +83,7 @@ export function Lab({ me }: { me: Me }) {
       {catalogue.data && !catalogue.data.enabled && (
         <p className="note bad">Experiments are disabled against this database. Start the disposable lab with <code>.\run.ps1 -Mode lab</code>.</p>
       )}
-      <div className="grid">
+      <div className="grid no-print">
         {catalogue.data?.scenarios.map((s: any) => (
           <div className="card" key={s.id}>
             <h2>{s.title}</h2>
@@ -96,10 +96,10 @@ export function Lab({ me }: { me: Me }) {
       {action.busy && <p role="status" className="muted">Running against the real backend…</p>}
       {action.note}
       {evidence && <Evidence evidence={evidence} />}
-      <Card title="Previous runs">
+      <div className="no-print"><Card title="Previous runs">
         <Table rows={runs.data} columns={['createdAt', 'scenario', 'status', 'id']}
           actions={row => <button className="ghost" onClick={() => open(row.id)}>Open</button>} />
-      </Card>
+      </Card></div>
     </>
   )
 }

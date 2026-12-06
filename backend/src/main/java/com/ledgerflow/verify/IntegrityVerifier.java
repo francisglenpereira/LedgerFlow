@@ -19,9 +19,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class IntegrityVerifier {
 
-    public record Check(String name, long violations, List<String> sample) {}
+    public record Check(String name, long violations, List<String> sample) {
+        public Check {
+            sample = List.copyOf(sample);
+        }
+    }
 
-    public record Report(String status, List<Check> checks) {}
+    public record Report(String status, List<Check> checks) {
+        public Report {
+            checks = List.copyOf(checks);
+        }
+    }
 
     private static final Map<String, String> CHECKS = new LinkedHashMap<>();
 

@@ -9,11 +9,13 @@
 | `ledgerflow_reader` | not enabled for login | selected read access |
 
 The application refuses to start as a superuser or schema owner. `RuntimeRoleIT` connects with the real runtime login
-and proves 28 forbidden statements are rejected, and that `post_journal` refuses arbitrary account pairs.
+and proves 28 forbidden statements are rejected, that `post_journal` refuses arbitrary account pairs, and (migration V4)
+that a payment journal cannot commit unless the payment's status matches its postings. See
+[database-invariants.md](database-invariants.md).
 
 **What this does not protect against:** someone holding the runtime credential can still do what the application can:
-fund or transfer sandbox money through `post_journal`, create users, read password hashes, and write processor,
-settlement and discrepancy rows. The database owner can disable every protection.
+fund or transfer sandbox money through `post_journal`, create users, read password hashes, forge outbox rows, and write
+processor, settlement and discrepancy rows. The database owner can disable every protection.
 
 ## Application
 
@@ -28,5 +30,12 @@ settlement and discrepancy rows. The database owner can disable every protection
 
 ## Gaps
 
-No login rate limiting or lockout, no token cleanup, no TLS, no secret rotation, no container or Java dependency
-scanning.
+No login rate limiting or lockout, no token cleanup, no TLS, no secret rotation. `.env.example` placeholders work as
+passwords (`env.ps1` warns); Grafana falls back to a placeholder password if none is set.
+
+## Supply chain
+
+CI scans history for secrets (gitleaks), Java dependencies against OSV (`scripts/osv_check.py`) and npm (`npm audit`);
+SpotBugs and ESLint run on every push; actions are pinned to commit SHAs. Three Spring Framework 6.2.19 advisories are
+accepted in `scripts/osv_check.py` with reasons (no fixed 6.2 release; the affected features are unused). The container
+image is not scanned. The container runs as a non-root user and holds no schema-owner password.
