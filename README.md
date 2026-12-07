@@ -117,5 +117,5 @@ docker run --rm -e ADMIN_PASSWORD=$env:LEDGERFLOW_ADMIN_PASSWORD -v "${PWD}\load
 - [Demo script](docs/demo.md)
 - [Test report](docs/test-report.md)
 - [Status and limitations](docs/status.md)
-- [Portfolio notes and resume text](docs/portfolio.md)
+- [Full project documentation (PDF)](docs/LedgerFlow-Documentation.pdf)
 - [Decision records](docs/adr)

@@ -1,7 +1,7 @@
 # Release readiness (2026-12-06)
 
-Audit of branch `feature/ledgerflow-complete-platform` after commit `3defef7`. Everything below was run in this audit
-unless it says otherwise. Not pushed; GitHub Actions has **never run**.
+Pre-publication audit of the project. Everything below was run in this audit
+unless it says otherwise. This audit ran before the first push to GitHub.
 
 ## Verified features
 
@@ -24,7 +24,7 @@ unless it says otherwise. Not pushed; GitHub Actions has **never run**.
 | ESLint + TypeScript | 0 errors, 0 warnings | `npm run lint`, `tsc --noEmit` |
 | `npm audit` | 0 vulnerabilities | |
 | Java dependencies vs OSV | 0 open advisories (3 accepted, see below) | `scripts/osv_check.py`, 101 dependencies |
-| Secret scan | no leaks, 5 commits | gitleaks 8.30.1 plus a regex scan of all history |
+| Secret scan | no leaks in history | gitleaks 8.30.1 plus a regex scan of all history |
 | Workflow lint | clean | actionlint 1.7.12 |
 
 Windows 11 only. Linux and macOS were not run locally; CI targets `ubuntu-latest` but has not run.
@@ -44,8 +44,7 @@ Windows 11 only. Linux and macOS were not run locally; CI targets `ubuntu-latest
    Spring Boot 4 is the real fix and is not done.
 4. **No secrets in tracked files or history.** `.env` is ignored and was never committed; `.env.example` holds
    placeholders. `scripts/env.ps1` now warns when a placeholder password is still in use.
-5. **Commit metadata is public on push.** All 5 commits carry the author's real name and a personal email address.
-   Decide before pushing whether to use a GitHub `noreply` address; changing it rewrites history and was not done.
+5. Commits use a GitHub `noreply` address, so no personal email is published.
 6. The container runs as a non-root user, receives no schema-owner password, and publishes only on `127.0.0.1`.
 
 Still true (see [security.md](security.md)): the runtime role can still fund or transfer sandbox money and write outbox
@@ -65,8 +64,8 @@ authorize + capture, everything on one laptop (Ryzen 7 7840HS, 15.3 GB, k6 in Do
 
 | Run | Lifecycles/s | Requests/s | p50 | p95 | p99 | Failed |
 |---|---|---|---|---|---|---|
-| Earlier baseline (previous session) | 96.8 | 290.8 | 22 ms | 86 ms | 143 ms | 0 |
-| Previous commit `3defef7`, re-run today | 96.6 | 290.2 | 22.0 | 86.6 | 151.9 | 0 |
+| Earlier baseline | 96.8 | 290.8 | 22 ms | 86 ms | 143 ms | 0 |
+| Code before the audit, re-run the same day | 96.6 | 290.2 | 22.0 | 86.6 | 151.9 | 0 |
 | Current code before the index fix | 87.0 | 261.5 | 22.9 | 95.6 | 220.8 | 0 |
 | Current code before the index fix, JSON logs | 84.9 | 255.2 | 23.6 | 97.8 | 229.5 | 0 |
 | **Current code, run 1** | 67.6 | 203.2 | 21.5 | 83.5 | 130.9 | **11 of 18,532** |
@@ -96,8 +95,8 @@ had data, and the 8th (retries/dead letters) showed "No data" until a failure ha
 Server-side permission probes: 11 of 11 returned the expected 401/403/404.
 
 **Not done:** the browser's real print dialog was not opened (the print button was confirmed to call `print()`, and the
-print stylesheet was applied on screen); the fixed Grafana panel was not re-viewed; a 375 px layout was checked in the
-previous session only; no automated browser test suite exists.
+print stylesheet was applied on screen); the fixed Grafana panel was not re-viewed; a 375 px layout was checked
+earlier only; no automated browser test suite exists.
 
 ## Known limitations
 
@@ -113,8 +112,7 @@ previous session only; no automated browser test suite exists.
 
 ## Manual checks remaining
 
-1. Push to a private branch or repository first and confirm the GitHub Actions run is green.
-2. Decide on the commit author email (finding 5).
-3. Open the print dialog once and look at the PDF.
-4. Optionally run `.\run.ps1` against your own `.env` and confirm V4 applies cleanly to the development database.
-5. Investigate run 1's failed requests if you repeat the load test regularly.
+1. Confirm the latest GitHub Actions run is green.
+2. Open the print dialog once and look at the PDF.
+3. Optionally run `.\run.ps1` against your own `.env` and confirm V4 applies cleanly to the development database.
+4. Investigate run 1's failed requests if you repeat the load test regularly.

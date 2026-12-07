@@ -24,3 +24,6 @@ backups/
 test-results/
 playwright-report/
 reports/
+
+# local-only notes, never published
+deliverables/
