@@ -13,7 +13,7 @@ RUN mvn -B -q dependency:go-offline
 COPY backend/src ./src
 RUN mvn -B -q -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 ledgerflow
 WORKDIR /app
 COPY --from=jar /src/target/ledgerflow-*.jar app.jar
