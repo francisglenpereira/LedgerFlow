@@ -1,5 +1,5 @@
 # One image: the API plus the built UI. Tests are not run here; CI runs them before building.
-FROM node:24-alpine AS ui
+FROM node:25-alpine AS ui
 WORKDIR /ui
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
