@@ -27,7 +27,7 @@ unless it says otherwise. This audit ran before the first push to GitHub.
 | Secret scan | no leaks in history | gitleaks 8.30.1 plus a regex scan of all history |
 | Workflow lint | clean | actionlint 1.7.12 |
 
-Windows 11 only. Linux and macOS were not run locally; CI targets `ubuntu-latest` but has not run.
+Windows 11 only. Linux and macOS were not run locally; CI targets `ubuntu-latest` where it passed on 2026-12-07.
 
 ## Security findings
 
@@ -53,9 +53,8 @@ rows, there is no login rate limiting, no TLS, and no secret rotation.
 ## CI status
 
 `.github/workflows/ci.yml`: secret scan, backend (tests, SpotBugs, OSV), frontend (lint, tests, build, audit), and an
-image job that builds and starts the stack with throwaway passwords. Actions are pinned to commit SHAs;
-`.github/dependabot.yml` keeps them current. **Not run on GitHub.** Each step was run locally except the `image` job,
-whose steps were run by hand against a separate compose project.
+image job that builds and starts the stack with throwaway passwords. Actions are pinned to commit SHAs. All four jobs passed on the first push (2026-12-07).
+Automated dependency updates are not configured.
 
 ## Performance (fresh, 2026-12-06)
 
@@ -112,7 +111,6 @@ earlier only; no automated browser test suite exists.
 
 ## Manual checks remaining
 
-1. Confirm the latest GitHub Actions run is green.
-2. Open the print dialog once and look at the PDF.
-3. Optionally run `.\run.ps1` against your own `.env` and confirm V4 applies cleanly to the development database.
-4. Investigate run 1's failed requests if you repeat the load test regularly.
+1. Open the print dialog once and look at the PDF.
+2. Optionally run `.\run.ps1` against your own `.env` and confirm V4 applies cleanly to the development database.
+3. Investigate run 1's failed requests if you repeat the load test regularly.

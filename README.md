@@ -8,7 +8,7 @@ no real payment provider, and no PCI-DSS, banking or regulatory compliance claim
 
 Java 21 · Spring Boot 3.5 · PostgreSQL 16 · Kafka 3.7 (KRaft) · React 19 + TypeScript
 
-Status: verified locally on Windows; GitHub Actions has not run yet. See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
+Status: verified locally on Windows; GitHub Actions passes. See [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
 ## Run (Windows, Docker Desktop, JDK 21, Node 24)
 

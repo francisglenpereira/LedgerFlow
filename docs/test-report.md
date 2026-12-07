@@ -21,4 +21,4 @@ restart under load (app force-killed mid-run: 0 unpublished, 1106/1106 consumed,
 duplicate processor records), UI walkthroughs, Grafana panels and load tests.
 
 Gaps: no browser automation suite, no property-based tests, no mutation testing, tests run on Windows only so far, and
-CI has not run.
+The GitHub Actions workflow passed on its first run (2026-12-07).
